@@ -179,7 +179,8 @@ await page.keyboard.press('Escape');
 fn('Physics dialog closes', !(await page.locator('#physics').isVisible()));
 
 await goFree();
-fn('Free mode shows advanced controls', await page.locator('#advanced').isVisible());
+fn('Free mode shows the advanced-parameters section; opening it reveals the sliders', (await page.locator('#advanced').isVisible()) && !(await page.locator('#mun').isVisible()) && (await page.locator('#advanced summary').click(), await page.locator('#mun').isVisible()));
+await page.locator('#advanced summary').click();
 await setSlider('r', 10);
 await setSlider('cur', 0);
 const dI = await ds();

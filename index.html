@@ -117,8 +117,8 @@
       </div>
       <p class="note warn" id="reversal-note" role="status"></p>
 
-      <fieldset class="advanced" id="advanced" data-hide-present>
-        <legend>Advanced (free simulation)</legend>
+      <details class="advanced" id="advanced" data-hide-present>
+        <summary>Advanced parameters (free simulation)</summary>
         <div class="adv">
           <label for="p0">Hole density <span data-m="*p*_0"></span></label><input type="range" id="p0" min="14" max="16" step="0.01"><output id="p0-out" for="p0"></output>
           <label for="tau">Lifetime <span data-m="τ"></span> (assumed)</label><input type="range" id="tau" min="0.05" max="1" step="0.01"><output id="tau-out" for="tau"></output>
@@ -128,7 +128,7 @@
           <label for="mup"><span data-m="μ_p"></span> <em>(hypothetical)</em></label><input type="range" id="mup" min="200" max="600" step="1"><output id="mup-out" for="mup"></output>
         </div>
         <label class="chk"><input type="checkbox" id="negb"> Reverse B polarity (−B): flips <span data-m="*V*_H"></span>, not <span data-m="*R*_H"></span></label>
-      </fieldset>
+      </details>
     </section>
   </section>
 
