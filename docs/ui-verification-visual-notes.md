@@ -1,0 +1,8 @@
+Manual inspection of screenshots from the **final deployed run** (two reviewed images were viewed individually; others are covered by the automated geometry checks in section 4 and were not individually reviewed after the final deploy):
+
+- **PASS** `presentation-r10-reversedB-1920x1080.png` (viewed): large −/+ contact badges at the +y/−y contacts show +y lower, −y higher potential, matching V_H = +25.83 mV; B symbols are ×, force arrows point up, boxes and text do not overlap, marker label is clear of the curve, both sliders and the calculated-not-measured badge are visible.
+- **PASS** `normal-extra-graphs-1366x768.png` (viewed): the three additional graphs are readable when expanded; the main graph keeps its marker annotation clear of the curve. The expanded state is tight at 1366×768 (the main graph becomes short), which is the expected trade-off of expanding the optional section; the section is collapsed by default.
+- **NOT individually re-inspected after the final deploy:** the other presentation shots (dark, crossing, B = 0, positive B, 1366×768), popover, closeup and mobile images. Equivalent earlier local versions were viewed during development (dark/crossing/B = 0/positive B at 1920×1080, closeup, mobile), but this report relies for them on the automated checks (bounding boxes, curve sampling, viewport containment).
+- Known cosmetic issue: the small "v_h" and "F_h" labels near the top-left of the plate partly overlap each other (hole arrows are short because hole speed ∝ μ_p is 4.78× smaller).
+- Known limitation: in Free simulation mode at 1366×768 the Advanced-parameters section is collapsed by default; opening it enlarges the controls card and shrinks the schematic.
+- Not tested: Firefox, Safari, screen readers, real touch devices.
