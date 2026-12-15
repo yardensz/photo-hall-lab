@@ -6,9 +6,9 @@ Tests were executed on 2026-12-15 (Windows, Node.js 26, Google Chrome via playwr
 
 22 tests, **22 passed, 0 failed.** They cover the mandatory acceptance table (r = 0, 0.02, r*, 0.10, 0.20), r* = 0.04576017422077038, p/n at r* = 22.853063652587743, Δ* = 2.1049680141554e13 cm⁻³, G* ≈ 1.403312e20 cm⁻³s⁻¹ (τ = 0.15 µs), p/n = 11 at r = 10 %, equal Δ in n and p, constant p − n, σ > 0 and strictly increasing, sign change on both sides of r*, B = 0 / I = 0 giving V_H = 0 with unchanged R_H, V_H ∝ B and I and ∝ 1/t, B-polarity (V_H flips, R_H does not), no reversal for μn = μp and μn < μp, nonzero-n0 threshold, weak-field parameter (0.09408) and clamping, unit conversions, exact time-domain step, invalid inputs, reset, and finiteness of all outputs over a 8748-point grid (3⁷·4) of permitted parameters including darkness. Values are model calculations, not measurements.
 
-## Browser tests (local static server, also under a `/photo-hall-lab/` subpath)
+## Browser tests (local static server, under a `/photo-hall-lab/` subpath, and the deployed site)
 
-33 checks, **33 passed, 0 failed** on both the root and the subpath server; 0 console errors, 0 failed/404 requests.
+33 checks, **33 passed, 0 failed** on the root server, the subpath server and the deployed GitHub Pages site (https://yardensz.github.io/photo-hall-lab/, fetched anonymously: HTTP 200 for index.html, styles.css, physics.mjs, app.mjs); 0 console errors, 0 failed/404 requests.
 
 - Defaults: V_H = +54.27 mV, r = 0, B = 0.60 T.
 - Suggested demo sequence: B = 0.3 T dark → +27.14 mV; r = 2 % → +12.27 mV (n = 9.2×10¹², p = 4.692×10¹⁴); B = 0.6 T → +24.55 mV (voltage doubles); r = 10 % → −25.83 mV, holes still majority, p/n = 11.0.
