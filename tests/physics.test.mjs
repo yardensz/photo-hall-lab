@@ -6,7 +6,7 @@ import {
   Q, REFERENCE, defaultParams, computeState, sweepInjection, reversalThreshold, carrierDensities,
   conductivity, hallCoefficient, hallVoltage_mV, hallNumerators, weakFieldParameter, clampToWeakField,
   deltaFromG, generationFromDelta, stepDelta, validateParams, mobilityToSI, RH_cm3C_to_SI, mA_to_A,
-  um_to_m, V_to_mV, us_to_s, hallMobility, relativeDrift,
+  um_to_m, V_to_mV, us_to_s, hallMobility, relativeDrift, hallStatus, NEAR_ZERO_MV,
 } from '../physics.mjs';
 
 const REL = 1e-5;
@@ -216,6 +216,29 @@ test('relative drift speeds scale with mobility (4.78x at reference) and vanish 
   assert.equal(z.electron, 0);
   assert.equal(z.flowing, false);
   assert.throws(() => relativeDrift({ muN: 0, muP: 328, I_mA: 1 }), RangeError);
+});
+
+test('a true R_H crossing is distinguished from a small V_H caused by small B or I', () => {
+  const rStar = reversalThreshold(REFERENCE).rStar;
+  const cross = computeState(base({ r: rStar }));
+  assert.equal(cross.atCrossing, true);
+  const small = computeState(base({ r: 0.02, B_T: 1e-9 })); // |V_H| far below the display tolerance, R_H not zero
+  assert.ok(Math.abs(small.VH_mV) < NEAR_ZERO_MV && small.VH_mV !== 0);
+  assert.equal(small.atCrossing, false);
+  near(small.RH, 6137.17199);
+  const smallI = computeState(base({ r: 0.02, I_mA: 1e-9 }));
+  assert.equal(smallI.atCrossing, false);
+  for (const r of [0, 0.02, 0.04, 0.05, 0.1, 0.2]) assert.equal(computeState(base({ r })).atCrossing, false, `r=${r}`);
+  const st = (s, over = {}) => hallStatus({ VH_mV: s.VH_mV, atCrossing: s.atCrossing, B_T: 0.6, I_mA: 1, RH: s.RH, darkRH: computeState(base()).RH, ...over });
+  assert.equal(st(cross), 'crossing');
+  assert.equal(st(small, { B_T: 1e-9 }), 'small-voltage');
+  assert.equal(st(smallI, { I_mA: 1e-9 }), 'small-voltage');
+  assert.equal(st(computeState(base({ r: 0.02 }))), 'normal');
+  assert.equal(st(computeState(base({ r: 0.1 }))), 'reversed');
+  assert.equal(st(computeState(base({ r: 0.1, B_T: 0 })), { B_T: 0 }), 'zero-B');
+  assert.equal(st(computeState(base({ r: 0.1, I_mA: 0 })), { I_mA: 0 }), 'zero-I');
+  // B = 0 never claims a crossing by itself
+  assert.equal(computeState(base({ r: 0.02, B_T: 0 })).atCrossing, false);
 });
 
 test('reset returns exact reference defaults', () => {

@@ -152,6 +152,23 @@ export function reversalThreshold({ p0, n0, muN, muP, rMax = R_MAX }) {
   };
 }
 
+// ---- Hall-coefficient crossing vs small voltage -----------------------------
+// A true crossing is R_H = 0, i.e. the net Hall numerator vanishes. A small V_H can also come from small B or I
+// while R_H is far from zero, so the crossing is judged from the numerator, never from |V_H|.
+export const CROSSING_REL_TOL = 1e-9;
+export const atHallCrossing = ({ hole, electron }) =>
+  Math.abs(hole + electron) <= CROSSING_REL_TOL * Math.max(hole, -electron);
+
+// Classifies the displayed Hall state: 'zero-B' | 'zero-I' | 'crossing' | 'small-voltage' | 'reversed' | 'normal'.
+// 'reversed' means light changed the sign of R_H relative to the dark sample.
+export function hallStatus({ VH_mV, atCrossing, B_T, I_mA, RH, darkRH }) {
+  if (B_T === 0) return 'zero-B';
+  if (I_mA === 0) return 'zero-I';
+  if (atCrossing) return 'crossing';
+  if (Math.abs(VH_mV) < NEAR_ZERO_MV) return 'small-voltage';
+  return RH < 0 && darkRH > 0 ? 'reversed' : 'normal';
+}
+
 // ---- Validity checks --------------------------------------------------------
 // Relative drift speeds at a common field: v = mu E, so speeds scale with mobility.
 // No drift when the current is zero. Used only for the qualitative animation.
@@ -211,6 +228,7 @@ export function computeState(params) {
   const RH = hallCoefficient(n, p, muN, muP);
   const VH_mV = hallVoltage_mV(RH, I_mA, B_T, thickness_um);
   const tau_s = us_to_s(tauUs);
+  const numerators = hallNumerators(n, p, muN, muP);
   return {
     delta,
     n,
@@ -220,7 +238,8 @@ export function computeState(params) {
     RH,
     VH_mV,
     muH: hallMobility(sigma, RH),
-    numerators: hallNumerators(n, p, muN, muP),
+    numerators,
+    atCrossing: atHallCrossing(numerators),
     pMinusN: p - n,
     pOverN: n > 0 ? p / n : Infinity,
     holesMajority: p > n,

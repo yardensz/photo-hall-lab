@@ -1,6 +1,6 @@
 // Photo-Hall Laboratory — UI, plots and animation. All physics comes from physics.mjs.
 import {
-  R_MAX, WEAK_FIELD_LIMIT, NEAR_ZERO_MV, defaultParams, computeState, sweepInjection, relativeDrift,
+  R_MAX, WEAK_FIELD_LIMIT, NEAR_ZERO_MV, defaultParams, computeState, sweepInjection, relativeDrift, hallStatus,
   reversalThreshold, maxWeakFieldB, clampToWeakField, us_to_s,
 } from './physics.mjs';
 
@@ -328,7 +328,7 @@ function updateSchematic(p, s) {
     }
     $('edge-lbl').textContent = `net ${pos ? '+' : '−'} charge at the ${bsign < 0 ? '+y' : '−y'} edge (sign of R_H) ⇒ V_H ${s.VH_mV > 0 ? '> 0' : '< 0'}`;
   } else {
-    $('edge-lbl').textContent = bsign === 0 ? 'B = 0: no deflection, V_H = 0' : drift.flowing ? 'no net edge charge: V_H ≈ 0' : 'I = 0: no drift, V_H = 0';
+    $('edge-lbl').textContent = bsign === 0 ? 'B = 0: no deflection, V_H = 0' : !drift.flowing ? 'I = 0: no drift, V_H = 0' : s.atCrossing ? 'R_H = 0: no net edge charge, V_H = 0' : 'V_H below display tolerance (small B or I; R_H ≠ 0)';
   }
   $('meter-val').textContent = nz ? 'V_H ≈ 0 mV' : `V_H ${fmtVoltage(s.VH_mV)} mV`;
 }
@@ -376,11 +376,12 @@ function render() {
   let vs = '';
   if (p.B_T === 0) vs = 'B = 0 ⇒ V_H ≡ 0';
   else if (p.I_mA === 0) vs = 'I = 0 ⇒ V_H ≡ 0';
-  else if (nearZero) vs = `near zero: |V_H| < ${NEAR_ZERO_MV} mV tolerance`;
+  else if (s.atCrossing) vs = 'R_H = 0 at the crossing ⇒ V_H = 0';
+  else if (nearZero) vs = `|V_H| < ${NEAR_ZERO_MV} mV: small B or I (R_H ≠ 0, no crossing)`;
   else vs = `V(−y) ${s.VH_mV > 0 ? 'above' : 'below'} V(+y)${p.B_T < 0 ? ' · B reversed: V_H flips, R_H does not' : ''}`;
   $('vh-s').textContent = vs;
-  $('rh-v').textContent = Math.abs(s.RH) < 1e-3 ? '≈ 0' : fmtRH(s.RH);
-  $('rh-s').textContent = Math.abs(s.RH) < 1e-3 ? 'at the analytic crossing' : s.RH > 0 ? 'positive: hole-dominated' : 'negative: electron-dominated';
+  $('rh-v').textContent = s.atCrossing ? '≈ 0' : fmtRH(s.RH);
+  $('rh-s').textContent = s.atCrossing ? 'at the analytic crossing' : s.RH > 0 ? 'positive: hole-dominated' : 'negative: electron-dominated';
   $('sg-v').textContent = fmtSci(s.sigma, 4);
   $('sg-s').textContent = `μ_H = ${fmtSci(s.muH, 3)} cm²/Vs`;
   $('p-v').textContent = fmtSci(s.p, 4);
@@ -405,16 +406,20 @@ function updateHero(p, s, nearZero, exactZero) {
   $('hero-dark').textContent = p.r === 0 ? 'dark reference' : `dark (r = 0): V_H = ${Math.abs(dark.VH_mV) < NEAR_ZERO_MV ? '0' : fmtVoltage(dark.VH_mV)} mV`;
   $('hero-maj').textContent = s.holesMajority ? 'HOLES' : 'ELECTRONS';
   $('hero-maj-s').textContent = s.holesMajority ? 'p-type: p > n at every injection' : 'electrons outnumber holes';
-  $('hero-ratio').textContent = s.n === 0 ? '∞ : 0' : `${fmtRatio(s.pOverN)} : 1`;
+  $('hero-ratio').textContent = s.n === 0 ? 'p/n → ∞' : `${fmtRatio(s.pOverN)} : 1`;
   $('bar-p').style.width = '100%';
   $('bar-n').style.width = `${Math.max(s.n > 0 ? 2 : 0, (s.n / s.p) * 100)}%`;
-  const ratioTxt = s.n === 0 ? 'n ≈ 0 in the dark model' : `p : n = ${fmtRatio(s.pOverN)} : 1`;
-  const reversed = s.RH < 0 && dark.RH > 0; // light-induced change of the Hall-coefficient sign
-  let msg, cls;
-  if (p.B_T === 0 || p.I_mA === 0) { msg = `${p.B_T === 0 ? 'B' : 'I'} = 0: no Hall voltage (R_H is still defined)`; cls = 'zero'; }
-  else if (nearZero) { msg = `At the crossing: V_H ≈ 0 (R_H = 0) — holes are still the majority (${ratioTxt})`; cls = 'zero'; }
-  else if (reversed) { msg = `Hall sign reversed by light: V_H ${s.VH_mV < 0 ? 'NEGATIVE' : 'positive (B reversed)'} — holes are STILL the majority (${ratioTxt})`; cls = 'rev'; }
-  else { msg = `V_H ${s.VH_mV > 0 ? 'positive' : 'negative (B reversed)'}: hole-dominated Hall response, no reversal yet (${ratioTxt})`; cls = 'norm'; }
+  const ratioTxt = s.n === 0 ? 'n ≈ 0 in the dark model' : `p/n = ${fmtRatio(s.pOverN)}`;
+  const kind = hallStatus({ VH_mV: s.VH_mV, atCrossing: s.atCrossing, B_T: p.B_T, I_mA: p.I_mA, RH: s.RH, darkRH: dark.RH });
+  const msgs = {
+    'zero-B': ['zero', 'B = 0: no Hall voltage (R_H is still defined and unchanged by B)'],
+    'zero-I': ['zero', 'I = 0: no Hall voltage (R_H is still defined)'],
+    crossing: ['zero', `Hall-coefficient crossing: R_H = 0 ⇒ V_H = 0 — holes are still the majority (${ratioTxt})`],
+    'small-voltage': ['zero', `V_H is below the ${NEAR_ZERO_MV} mV display tolerance because B or I is small — R_H = ${fmtRH(s.RH)} cm³/C ≠ 0, not a crossing`],
+    reversed: ['rev', `Hall sign reversed by light: V_H ${s.VH_mV < 0 ? 'NEGATIVE' : 'positive (B reversed)'} — holes are STILL the majority (${ratioTxt})`],
+    normal: ['norm', `V_H ${s.VH_mV > 0 ? 'positive' : 'negative (B reversed)'}: hole-dominated Hall response, no reversal yet (${ratioTxt})`],
+  };
+  const [cls, msg] = msgs[kind];
   const st = $('hero-status');
   st.textContent = msg;
   st.className = `h-status ${cls}`;

@@ -28,7 +28,7 @@ node --test tests/
 
 `tests/physics.test.mjs` checks the mandatory acceptance table (n0 = 0, p0 = 4.6e14 cm⁻³, μn = 1568, μp = 328 cm²/(V·s), I = 1 mA, B = 0.6 T, t = 150 µm; rel. tol. 1e-5, crossing |V_H| < 1e-7 mV), the analytic threshold r* = 0.04576017422077038, sign changes, B = 0 / I = 0, B and thickness scaling, B polarity, equal-mobility no-reversal, drift-speed ratio (μn/μp = 4.78) and zero drift at I = 0, invalid inputs, unit conversions, reset and finiteness over the permitted ranges. The expected values are independent model calculations, not experimental points.
 
-Browser checks (`tools/browser-check.mjs`, 55 assertions) drive the real page with Playwright and Chrome. They are not required to run the site; install `playwright-core` outside the repo, serve the repo root, then:
+Browser checks (`tools/browser-check.mjs`, 58 assertions) drive the real page with Playwright and Chrome. They are not required to run the site; install `playwright-core` outside the repo, serve the repo root, then:
 
 ```
 PLAYWRIGHT_CORE=file:///path/to/node_modules/playwright-core/index.mjs node tools/browser-check.mjs http://127.0.0.1:8000/
