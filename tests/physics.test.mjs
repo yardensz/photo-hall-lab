@@ -6,7 +6,7 @@ import {
   Q, REFERENCE, defaultParams, computeState, sweepInjection, reversalThreshold, carrierDensities,
   conductivity, hallCoefficient, hallVoltage_mV, hallNumerators, weakFieldParameter, clampToWeakField,
   deltaFromG, generationFromDelta, stepDelta, validateParams, mobilityToSI, RH_cm3C_to_SI, mA_to_A,
-  um_to_m, V_to_mV, us_to_s, hallMobility,
+  um_to_m, V_to_mV, us_to_s, hallMobility, relativeDrift,
 } from '../physics.mjs';
 
 const REL = 1e-5;
@@ -204,6 +204,18 @@ test('invalid inputs are rejected', () => {
   assert.throws(() => hallVoltage_mV(1, 1, 1, 0), RangeError);
   assert.throws(() => deltaFromG(1, 0), RangeError);
   assert.equal(validateParams(base()).ok, true);
+});
+
+test('relative drift speeds scale with mobility (4.78x at reference) and vanish at I = 0', () => {
+  const d = relativeDrift({ muN: 1568, muP: 328, I_mA: 1 });
+  near(d.electron / d.hole, 1568 / 328);
+  near(d.ratio, 4.78049, 'electron/hole speed ratio');
+  assert.ok(d.flowing);
+  const z = relativeDrift({ muN: 1568, muP: 328, I_mA: 0 });
+  assert.equal(z.hole, 0);
+  assert.equal(z.electron, 0);
+  assert.equal(z.flowing, false);
+  assert.throws(() => relativeDrift({ muN: 0, muP: 328, I_mA: 1 }), RangeError);
 });
 
 test('reset returns exact reference defaults', () => {

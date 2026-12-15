@@ -36,7 +36,7 @@
         <title id="schem-t">Hall plate schematic</title>
         <desc id="schem-desc">Top view of a rectangular silicon Hall plate. Conventional current flows in +x, the magnetic field points out of the page (+z). Both holes and electrons are deflected toward the −y edge. A voltmeter measures V_H = V(−y) − V(+y).</desc>
         <defs>
-          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
         </defs>
         <!-- plate -->
         <rect x="90" y="90" width="300" height="120" rx="6" class="plate"/>
@@ -60,27 +60,31 @@
         <g id="carriers"></g>
         <g id="edge-charge"></g>
         <!-- vectors -->
-        <path d="M140 118H176" class="arr vel-h" marker-end="url(#ah)"/>
-        <text x="106" y="114" class="lbl hole-t">v<tspan dy="3" font-size="8">h</tspan></text>
-        <path d="M340 182H304" class="arr vel-e" marker-end="url(#ah)"/>
-        <text x="346" y="186" class="lbl elec-t">v<tspan dy="3" font-size="8">e</tspan></text>
-        <path id="force-arrow" d="M360 108V138" class="arr force" marker-end="url(#ah)"/>
-        <text id="force-lbl" x="366" y="126" class="lbl force-t">F</text>
+        <!-- vectors: lengths set by app.mjs (speed ∝ mobility, force ∝ mobility × |B|) -->
+        <path id="vh-arrow" class="arr vel-h" marker-end="url(#ah)"/>
+        <text id="vh-lbl" class="lbl hole-t">v<tspan dy="3" font-size="8">h</tspan></text>
+        <path id="ve-arrow" class="arr vel-e" marker-end="url(#ah)"/>
+        <text id="ve-lbl" class="lbl elec-t">v<tspan dy="3" font-size="8">e</tspan></text>
+        <path id="fh-arrow" class="arr force" marker-end="url(#ah)"/>
+        <text id="fh-lbl" class="lbl force-t">F<tspan dy="3" font-size="8">h</tspan></text>
+        <path id="fe-arrow" class="arr force" marker-end="url(#ah)"/>
+        <text id="fe-lbl" class="lbl force-t">F<tspan dy="3" font-size="8">e</tspan></text>
+        <text id="edge-lbl" x="466" y="292" class="lbl dim" text-anchor="end"></text>
         <!-- axes -->
-        <g transform="translate(80 262)">
+        <g transform="translate(80 252)">
           <path d="M-34 0H0" class="arr axis" marker-end="url(#ah)"/><text x="3" y="4" class="lbl">x</text>
           <path d="M-34 0V-34" class="arr axis" marker-end="url(#ah)"/><text x="-4" y="-38" class="lbl">y</text>
           <circle cx="-34" cy="0" r="6" class="bsym"/><circle id="bfill" cx="-34" cy="0" r="1.8" class="bfill"/>
           <path id="bcross" d="M-37.5 -3.5L-30.5 3.5M-30.5 -3.5L-37.5 3.5" class="bsym" visibility="hidden"/>
-          <text id="btext" x="-62" y="26" class="lbl bt">B, +z (out of page)</text>
+          <text id="btext" x="-62" y="26" class="lbl bt"><tspan id="bt1">B, +z (out of page)</tspan><tspan id="bt2" x="-62" dy="14"></tspan></text>
         </g>
-        <text id="light-lbl" x="98" y="84" class="lbl amber">hν illumination</text>
+        <text id="light-lbl" x="248" y="82" class="lbl amber">hν illumination</text>
       </svg>
-      <p class="caption" data-hide-present>Illustrative ensemble: dot numbers are qualitative, not to scale. Both carrier types are pushed toward the −y edge; the net two-carrier response sets the sign of V<sub>H</sub> = V(−y) − V(+y).</p>
+      <p class="caption" data-hide-present>Illustrative only: dot numbers and positions are not counts or trajectories. Photons create electron–hole pairs (amber rings). Drift speed ∝ μ (electrons ≈ <span id="speed-ratio">4.78</span>× faster, slowed for display); force arrow ∝ μ·|B|.</p>
       <div class="legend" aria-label="Legend">
         <span class="lg hole"><i></i>holes (+)</span>
         <span class="lg elec"><i></i>electrons (−)</span>
-        <span class="lg amber"><i></i>light</span>
+        <span class="lg amber"><i></i>light / photo-generated pair (amber ring)</span>
         <span class="lg teal"><i></i>B field / force</span>
         <label class="anim"><input type="checkbox" id="anim" checked> animate</label>
       </div>
@@ -108,7 +112,7 @@
         <button type="button" id="btn-reversal">Go to reversal</button>
         <button type="button" id="btn-reset">Reset</button>
       </div>
-      <p class="note warn" id="reversal-note" role="status"></p>
+      <p class="note warn" id="reversal-note" role="status" data-hide-present></p>
 
       <fieldset class="advanced" id="advanced" data-hide-present>
         <legend>Advanced (free simulation)</legend>
@@ -116,7 +120,7 @@
         <div class="adv">
           <label for="p0">Equilibrium hole density p₀</label><input type="range" id="p0" min="14" max="16" step="0.01"><output id="p0-out" for="p0"></output>
           <label for="tau">Effective lifetime τ (assumed)</label><input type="range" id="tau" min="0.05" max="1" step="0.01"><output id="tau-out" for="tau"></output>
-          <label for="cur">Current I</label><input type="range" id="cur" min="0.1" max="2" step="0.1"><output id="cur-out" for="cur"></output>
+          <label for="cur">Current I</label><input type="range" id="cur" min="0" max="2" step="0.1"><output id="cur-out" for="cur"></output>
           <label for="thick">Thickness t</label><input type="range" id="thick" min="50" max="500" step="10"><output id="thick-out" for="thick"></output>
           <label for="mun">μₙ <em>(hypothetical)</em></label><input type="range" id="mun" min="300" max="1600" step="1"><output id="mun-out" for="mun"></output>
           <label for="mup">μₚ <em>(hypothetical)</em></label><input type="range" id="mup" min="200" max="600" step="1"><output id="mup-out" for="mup"></output>
@@ -128,6 +132,25 @@
   </section>
 
   <section class="right" aria-label="Results">
+    <div class="hero" id="hero" aria-label="Key result" data-show-present>
+      <div class="h-card h-vh" id="hero-vh-card">
+        <span class="k">Hall voltage V<sub>H</sub></span>
+        <span class="hv"><span id="hero-vh"></span> <small>mV</small></span>
+        <span class="s" id="hero-dark"></span>
+      </div>
+      <div class="h-card h-maj">
+        <span class="k">Majority carrier</span>
+        <span class="hm" id="hero-maj"></span>
+        <span class="s" id="hero-maj-s"></span>
+      </div>
+      <div class="h-card h-ratio">
+        <span class="k">Hole : electron ratio p : n</span>
+        <span class="hm" id="hero-ratio"></span>
+        <span class="bars" aria-hidden="true"><i class="bp" id="bar-p"></i><i class="bn" id="bar-n"></i></span>
+      </div>
+      <div class="h-status" id="hero-status" role="status"></div>
+    </div>
+
     <div class="readouts" aria-label="Live readouts">
       <div class="tile big" id="tile-vh"><span class="k">Hall voltage V<sub>H</sub></span><span class="v" id="vh-v"></span><span class="u">mV</span><span class="s" id="vh-s"></span></div>
       <div class="tile"><span class="k">Hall coefficient R<sub>H</sub></span><span class="v" id="rh-v"></span><span class="u">cm³/C</span><span class="s" id="rh-s"></span></div>
@@ -176,6 +199,8 @@
   <p>Reversal: <code>R_H = 0</code> when <code>p μₚ² = n μₙ²</code>, i.e. <code>Δ* = (p₀μₚ² − n₀μₙ²)/(μₙ² − μₚ²)</code>; for n₀ = 0, <code>r* = μₚ²/(μₙ² − μₚ²)</code> (needs μₙ &gt; μₚ). Here r = Δ/p₀.</p>
   <h3>Why holes stay the majority</h3>
   <p>Light creates electron–hole pairs, so n and p both increase by the same Δ and p − n = p₀ − n₀ stays constant: p &gt; n throughout, and the material does not become n-type. The Hall numerator weights each carrier by mobility <em>squared</em>, so the few but faster electrons (μₙ &gt; μₚ) can outweigh the holes in R<sub>H</sub>. The Hall sign is not the sign of the conductivity, which stays positive. Reversing B reverses V<sub>H</sub>, not R<sub>H</sub>. At B = 0 or I = 0, V<sub>H</sub> = 0 but R<sub>H</sub> is still defined and is not a carrier-induced crossing.</p>
+  <h3>Reading the schematic</h3>
+  <p>The plate is a qualitative ensemble, not a simulation of trajectories or particle counts. Each absorbed photon creates one electron and one hole (amber-ringed pair) that later recombine, so n and p both rise by Δ and holes stay the majority; the number of pairs shown scales with r = Δ/p₀ only illustratively. Drift speeds are proportional to mobility (v = μE, electrons ≈ 4.78× faster than holes at the reference values, opposite directions) and are slowed for display; they stop at I = 0. Magnetic-force arrows scale with μ·|B| and point toward −y for B = +z and toward +y for B = −z. The net edge charge has the sign of R<sub>H</sub> and sits on the deflection side; V<sub>H</sub> = V(−y) − V(+y) is read at the meter. The sign of V<sub>H</sub> is therefore not the sign of R<sub>H</sub> when B is reversed.</p>
   <h3>Application</h3>
   <p>Photo-Hall measurements help characterize electron and hole transport in solar-cell absorbers; extracting both mobilities and densities needs several illumination levels and further analysis, not a single Hall voltage (Gunawan et al., 2019).</p>
   <h3>Measured vs calculated</h3>

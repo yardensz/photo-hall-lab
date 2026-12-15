@@ -1,27 +1,26 @@
 # Test report
 
-Tests were executed on 2026-12-15 (Windows, Node.js 26, Google Chrome via playwright-core, Python `http.server`). The browser test scripts used a temporary Playwright installation outside this repository; the checks are listed below so they can be repeated manually.
+Tests were executed on 2026-12-15 (Windows, Node.js 26, Google Chrome via playwright-core, Python `http.server`) after the second revision (mobility-proportional drift, pair-generation visualization, G-axis fix, B-responsive force arrows, presentation key-result panel).
 
 ## Numerical tests — `node --test tests/`
 
-22 tests, **22 passed, 0 failed.** They cover the mandatory acceptance table (r = 0, 0.02, r*, 0.10, 0.20), r* = 0.04576017422077038, p/n at r* = 22.853063652587743, Δ* = 2.1049680141554e13 cm⁻³, G* ≈ 1.403312e20 cm⁻³s⁻¹ (τ = 0.15 µs), p/n = 11 at r = 10 %, equal Δ in n and p, constant p − n, σ > 0 and strictly increasing, sign change on both sides of r*, B = 0 / I = 0 giving V_H = 0 with unchanged R_H, V_H ∝ B and I and ∝ 1/t, B-polarity (V_H flips, R_H does not), no reversal for μn = μp and μn < μp, nonzero-n0 threshold, weak-field parameter (0.09408) and clamping, unit conversions, exact time-domain step, invalid inputs, reset, and finiteness of all outputs over a 8748-point grid (3⁷·4) of permitted parameters including darkness. Values are model calculations, not measurements.
+23 tests, **23 passed, 0 failed.** They cover the mandatory acceptance table (r = 0, 0.02, r*, 0.10, 0.20), r* = 0.04576017422077038, p/n at r* = 22.853063652587743, Δ* = 2.1049680141554e13 cm⁻³, G* ≈ 1.403312e20 cm⁻³s⁻¹ (τ = 0.15 µs), p/n = 11 at r = 10 %, equal Δ in n and p, constant p − n, σ > 0 and strictly increasing, sign change on both sides of r*, B = 0 / I = 0 giving V_H = 0 with unchanged R_H, V_H ∝ B and I and ∝ 1/t, B-polarity (V_H flips, R_H does not), no reversal for μn = μp and μn < μp, nonzero-n0 threshold, weak-field parameter (0.09408) and clamping, unit conversions, exact time-domain step, invalid inputs, reset, finiteness over an 8748-point grid including darkness, and (new) the drift-speed ratio μn/μp = 4.780 with zero drift at I = 0. Values are model calculations, not measurements.
 
-## Browser tests (local static server, under a `/photo-hall-lab/` subpath, and the deployed site)
+## Browser tests — `tools/browser-check.mjs`
 
-33 checks, **33 passed, 0 failed** on the root server, the subpath server and the deployed GitHub Pages site (https://yardensz.github.io/photo-hall-lab/, fetched anonymously: HTTP 200 for index.html, styles.css, physics.mjs, app.mjs); 0 console errors, 0 failed/404 requests.
+55 assertions, **55 passed, 0 failed**, on a local server, under a `/photo-hall-lab/` subpath, and on the deployed site (DEPLOYED_RESULT); 0 console errors, 0 failed/404 requests.
 
-- Defaults: V_H = +54.27 mV, r = 0, B = 0.60 T.
-- Suggested demo sequence: B = 0.3 T dark → +27.14 mV; r = 2 % → +12.27 mV (n = 9.2×10¹², p = 4.692×10¹⁴); B = 0.6 T → +24.55 mV (voltage doubles); r = 10 % → −25.83 mV, holes still majority, p/n = 11.0.
-- "Go to reversal" → r = 4.576 %, V_H reads 0; plotted marker coincides exactly with the zero line and the threshold line.
-- Reset restores exact defaults; B = 0 gives V_H = 0 while R_H is still shown; R_H graph view works.
-- Keyboard: arrow keys change both sliders.
-- Presentation mode hides reference/advanced text, sliders remain functional, no page scroll at 1366×768; Physics & sources dialog opens and closes.
-- Free mode: advanced controls appear; μn = 1000 gives r* = 12.055 % (matches μp²/(μn² − μp²)); μn < μp disables "Go to reversal" with an explanation; reversing B flips V_H (+25.83) but not R_H (−6.458×10³); modes keep separate parameters.
-- Reduced-motion preference disables carrier animation.
-- Layout: no page scroll at 1920×1080 and 1366×768 (research and presentation; free mode scrolls only inside the advanced-controls panel at 1366×768); mobile 390×844 stacks vertically with no horizontal overflow.
+Original checks (unchanged): defaults (+54.27 mV); demo sequence (B = 0.3 T dark +27.14 mV → r = 2 % +12.27 mV → B = 0.6 T +24.55 mV → r = 10 % −25.83 mV, p/n = 11.0); "Go to reversal" (marker on the zero and threshold lines); Reset; B = 0; R_H view; keyboard control of both sliders; free-mode threshold for edited mobilities and no-reversal for μn < μp; separate per-mode parameters; physics dialog; reduced-motion; no page scroll at 1920×1080 and 1366×768.
+
+New checks for this revision:
+1. Electron/hole drift speed ratio = 4.780 at the reference (and follows edited mobilities, e.g. 1000/328); carriers visibly move when I > 0; at I = 0 speeds, velocity/force arrows and carrier motion stop and V_H = 0.
+2. No photo-generated carriers in the dark; at r = 10 % equal numbers of amber-ringed electrons and holes (pairs) with a generation flash per pair; holes outnumber electrons; caption states the ensemble is illustrative.
+3. Main-graph upper axis reads "Generation rate G = Δ/τ (×10²⁰ cm⁻³ s⁻¹)" with ticks 0, 2, 4, 6 (G at r = 20 % is 6.13×10²⁰ cm⁻³s⁻¹).
+4. Force arrows scale with |B| (0.6 T → 0.3 T halves their length), disappear at B = 0 (V_H = 0, no edge charge, label "B = 0"), flip direction with B polarity; with reversed B the page shows V_H = +25.83 mV while R_H stays −6.458×10³ cm³/C and the edge-charge label moves to the +y edge; V_H and R_H sub-labels are separate.
+5. Presentation mode: key-result panel visible; dark shows "HOLES, p : n = ∞ : 0"; at r = 10 % shows V_H −25.83 mV, "11.0 : 1", dark reference +54.27 mV and the banner "Hall sign reversed by light: V_H NEGATIVE — holes are STILL the majority (p : n = 11.0 : 1)"; both sliders remain visible and working; before reversal the banner is the "no reversal yet" state; no page scroll at 1366×768 and 1920×1080.
 
 Screenshots: [docs/screenshots/](docs/screenshots/).
 
 ## Not tested
 
-Safari and Firefox; screen readers (ARIA labels, live region and `aria-valuetext` were added but not exercised with assistive technology); touch devices beyond a 390-px emulated viewport.
+Firefox and Safari; screen readers (ARIA labels, live region and `aria-valuetext` are present but were not exercised with assistive technology); real touch devices (only a 390-px emulated viewport was inspected); visual smoothness of the animation was reviewed in screenshots only, not as a video.

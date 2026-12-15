@@ -1,6 +1,6 @@
 Photo-Hall Laboratory - first-party source code
 Repository: https://github.com/yardensz/photo-hall-lab
-Files: index.html, styles.css, physics.mjs, app.mjs, tests/physics.test.mjs, tools/make-submission.mjs
+Files: index.html, styles.css, physics.mjs, app.mjs, tests/physics.test.mjs, tools/make-submission.mjs, tools/browser-check.mjs
 Third-party code: none (vanilla HTML/CSS/JavaScript, no dependencies).
 
 ==============================================================================
@@ -44,7 +44,7 @@ FILE: index.html
         <title id="schem-t">Hall plate schematic</title>
         <desc id="schem-desc">Top view of a rectangular silicon Hall plate. Conventional current flows in +x, the magnetic field points out of the page (+z). Both holes and electrons are deflected toward the −y edge. A voltmeter measures V_H = V(−y) − V(+y).</desc>
         <defs>
-          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
         </defs>
         <!-- plate -->
         <rect x="90" y="90" width="300" height="120" rx="6" class="plate"/>
@@ -68,27 +68,31 @@ FILE: index.html
         <g id="carriers"></g>
         <g id="edge-charge"></g>
         <!-- vectors -->
-        <path d="M140 118H176" class="arr vel-h" marker-end="url(#ah)"/>
-        <text x="106" y="114" class="lbl hole-t">v<tspan dy="3" font-size="8">h</tspan></text>
-        <path d="M340 182H304" class="arr vel-e" marker-end="url(#ah)"/>
-        <text x="346" y="186" class="lbl elec-t">v<tspan dy="3" font-size="8">e</tspan></text>
-        <path id="force-arrow" d="M360 108V138" class="arr force" marker-end="url(#ah)"/>
-        <text id="force-lbl" x="366" y="126" class="lbl force-t">F</text>
+        <!-- vectors: lengths set by app.mjs (speed ∝ mobility, force ∝ mobility × |B|) -->
+        <path id="vh-arrow" class="arr vel-h" marker-end="url(#ah)"/>
+        <text id="vh-lbl" class="lbl hole-t">v<tspan dy="3" font-size="8">h</tspan></text>
+        <path id="ve-arrow" class="arr vel-e" marker-end="url(#ah)"/>
+        <text id="ve-lbl" class="lbl elec-t">v<tspan dy="3" font-size="8">e</tspan></text>
+        <path id="fh-arrow" class="arr force" marker-end="url(#ah)"/>
+        <text id="fh-lbl" class="lbl force-t">F<tspan dy="3" font-size="8">h</tspan></text>
+        <path id="fe-arrow" class="arr force" marker-end="url(#ah)"/>
+        <text id="fe-lbl" class="lbl force-t">F<tspan dy="3" font-size="8">e</tspan></text>
+        <text id="edge-lbl" x="466" y="292" class="lbl dim" text-anchor="end"></text>
         <!-- axes -->
-        <g transform="translate(80 262)">
+        <g transform="translate(80 252)">
           <path d="M-34 0H0" class="arr axis" marker-end="url(#ah)"/><text x="3" y="4" class="lbl">x</text>
           <path d="M-34 0V-34" class="arr axis" marker-end="url(#ah)"/><text x="-4" y="-38" class="lbl">y</text>
           <circle cx="-34" cy="0" r="6" class="bsym"/><circle id="bfill" cx="-34" cy="0" r="1.8" class="bfill"/>
           <path id="bcross" d="M-37.5 -3.5L-30.5 3.5M-30.5 -3.5L-37.5 3.5" class="bsym" visibility="hidden"/>
-          <text id="btext" x="-62" y="26" class="lbl bt">B, +z (out of page)</text>
+          <text id="btext" x="-62" y="26" class="lbl bt"><tspan id="bt1">B, +z (out of page)</tspan><tspan id="bt2" x="-62" dy="14"></tspan></text>
         </g>
-        <text id="light-lbl" x="98" y="84" class="lbl amber">hν illumination</text>
+        <text id="light-lbl" x="248" y="82" class="lbl amber">hν illumination</text>
       </svg>
-      <p class="caption" data-hide-present>Illustrative ensemble: dot numbers are qualitative, not to scale. Both carrier types are pushed toward the −y edge; the net two-carrier response sets the sign of V<sub>H</sub> = V(−y) − V(+y).</p>
+      <p class="caption" data-hide-present>Illustrative only: dot numbers and positions are not counts or trajectories. Photons create electron–hole pairs (amber rings). Drift speed ∝ μ (electrons ≈ <span id="speed-ratio">4.78</span>× faster, slowed for display); force arrow ∝ μ·|B|.</p>
       <div class="legend" aria-label="Legend">
         <span class="lg hole"><i></i>holes (+)</span>
         <span class="lg elec"><i></i>electrons (−)</span>
-        <span class="lg amber"><i></i>light</span>
+        <span class="lg amber"><i></i>light / photo-generated pair (amber ring)</span>
         <span class="lg teal"><i></i>B field / force</span>
         <label class="anim"><input type="checkbox" id="anim" checked> animate</label>
       </div>
@@ -116,7 +120,7 @@ FILE: index.html
         <button type="button" id="btn-reversal">Go to reversal</button>
         <button type="button" id="btn-reset">Reset</button>
       </div>
-      <p class="note warn" id="reversal-note" role="status"></p>
+      <p class="note warn" id="reversal-note" role="status" data-hide-present></p>
 
       <fieldset class="advanced" id="advanced" data-hide-present>
         <legend>Advanced (free simulation)</legend>
@@ -124,7 +128,7 @@ FILE: index.html
         <div class="adv">
           <label for="p0">Equilibrium hole density p₀</label><input type="range" id="p0" min="14" max="16" step="0.01"><output id="p0-out" for="p0"></output>
           <label for="tau">Effective lifetime τ (assumed)</label><input type="range" id="tau" min="0.05" max="1" step="0.01"><output id="tau-out" for="tau"></output>
-          <label for="cur">Current I</label><input type="range" id="cur" min="0.1" max="2" step="0.1"><output id="cur-out" for="cur"></output>
+          <label for="cur">Current I</label><input type="range" id="cur" min="0" max="2" step="0.1"><output id="cur-out" for="cur"></output>
           <label for="thick">Thickness t</label><input type="range" id="thick" min="50" max="500" step="10"><output id="thick-out" for="thick"></output>
           <label for="mun">μₙ <em>(hypothetical)</em></label><input type="range" id="mun" min="300" max="1600" step="1"><output id="mun-out" for="mun"></output>
           <label for="mup">μₚ <em>(hypothetical)</em></label><input type="range" id="mup" min="200" max="600" step="1"><output id="mup-out" for="mup"></output>
@@ -136,6 +140,25 @@ FILE: index.html
   </section>
 
   <section class="right" aria-label="Results">
+    <div class="hero" id="hero" aria-label="Key result" data-show-present>
+      <div class="h-card h-vh" id="hero-vh-card">
+        <span class="k">Hall voltage V<sub>H</sub></span>
+        <span class="hv"><span id="hero-vh"></span> <small>mV</small></span>
+        <span class="s" id="hero-dark"></span>
+      </div>
+      <div class="h-card h-maj">
+        <span class="k">Majority carrier</span>
+        <span class="hm" id="hero-maj"></span>
+        <span class="s" id="hero-maj-s"></span>
+      </div>
+      <div class="h-card h-ratio">
+        <span class="k">Hole : electron ratio p : n</span>
+        <span class="hm" id="hero-ratio"></span>
+        <span class="bars" aria-hidden="true"><i class="bp" id="bar-p"></i><i class="bn" id="bar-n"></i></span>
+      </div>
+      <div class="h-status" id="hero-status" role="status"></div>
+    </div>
+
     <div class="readouts" aria-label="Live readouts">
       <div class="tile big" id="tile-vh"><span class="k">Hall voltage V<sub>H</sub></span><span class="v" id="vh-v"></span><span class="u">mV</span><span class="s" id="vh-s"></span></div>
       <div class="tile"><span class="k">Hall coefficient R<sub>H</sub></span><span class="v" id="rh-v"></span><span class="u">cm³/C</span><span class="s" id="rh-s"></span></div>
@@ -184,6 +207,8 @@ FILE: index.html
   <p>Reversal: <code>R_H = 0</code> when <code>p μₚ² = n μₙ²</code>, i.e. <code>Δ* = (p₀μₚ² − n₀μₙ²)/(μₙ² − μₚ²)</code>; for n₀ = 0, <code>r* = μₚ²/(μₙ² − μₚ²)</code> (needs μₙ &gt; μₚ). Here r = Δ/p₀.</p>
   <h3>Why holes stay the majority</h3>
   <p>Light creates electron–hole pairs, so n and p both increase by the same Δ and p − n = p₀ − n₀ stays constant: p &gt; n throughout, and the material does not become n-type. The Hall numerator weights each carrier by mobility <em>squared</em>, so the few but faster electrons (μₙ &gt; μₚ) can outweigh the holes in R<sub>H</sub>. The Hall sign is not the sign of the conductivity, which stays positive. Reversing B reverses V<sub>H</sub>, not R<sub>H</sub>. At B = 0 or I = 0, V<sub>H</sub> = 0 but R<sub>H</sub> is still defined and is not a carrier-induced crossing.</p>
+  <h3>Reading the schematic</h3>
+  <p>The plate is a qualitative ensemble, not a simulation of trajectories or particle counts. Each absorbed photon creates one electron and one hole (amber-ringed pair) that later recombine, so n and p both rise by Δ and holes stay the majority; the number of pairs shown scales with r = Δ/p₀ only illustratively. Drift speeds are proportional to mobility (v = μE, electrons ≈ 4.78× faster than holes at the reference values, opposite directions) and are slowed for display; they stop at I = 0. Magnetic-force arrows scale with μ·|B| and point toward −y for B = +z and toward +y for B = −z. The net edge charge has the sign of R<sub>H</sub> and sits on the deflection side; V<sub>H</sub> = V(−y) − V(+y) is read at the meter. The sign of V<sub>H</sub> is therefore not the sign of R<sub>H</sub> when B is reversed.</p>
   <h3>Application</h3>
   <p>Photo-Hall measurements help characterize electron and hole transport in solar-cell absorbers; extracting both mobilities and densities needs several illumination levels and further analysis, not a single Hall voltage (Gunawan et al., 2019).</p>
   <h3>Measured vs calculated</h3>
@@ -278,7 +303,7 @@ main {
 .tag.calc { color: var(--amber); border-color: #6b5320; }
 
 .schematic { flex: 1 1 auto; margin: 0; }
-.schematic svg { flex: 1 1 auto; min-height: 0; width: 100%; }
+.schematic svg { flex: 1 1 auto; min-height: 200px; width: 100%; }
 .caption, .note { margin: 2px 0 0; font-size: 12px; color: var(--dim); }
 .note.warn:empty { display: none; }
 .note.warn { color: var(--amber); }
@@ -307,6 +332,8 @@ main {
 .meter { fill: #0c1424; stroke: #9db0d6; stroke-width: 1.5; }
 .meter-t { fill: #fff; font: 600 14px ui-monospace, Consolas, monospace; }
 .carrier-h { fill: var(--hole); } .carrier-e { fill: var(--elec); }
+.carrier-h.photo, .carrier-e.photo { stroke: var(--amber); stroke-width: 2.2; }
+.flash { fill: none; stroke: var(--amber); stroke-width: 2.5; opacity: 0; pointer-events: none; }
 .csym { font: 700 9px system-ui; fill: #0a111e; text-anchor: middle; pointer-events: none; }
 
 .controls { flex: 0 0 auto; gap: 6px; overflow: auto; max-height: 52%; }
@@ -355,10 +382,39 @@ dialog p, dialog li { font-size: 13px; }
 code { background: #0b1424; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
 .eq li { margin-bottom: 4px; }
 
-/* Presentation mode: hide reference and advanced text, keep sliders, readouts and graphs */
+/* Presentation mode: hide reference and advanced text; emphasize the key result for a short recorded demo */
 body[data-present="true"] [data-hide-present] { display: none !important; }
 body[data-present="true"] h1 { font-size: 26px; }
 body[data-present="true"] .controls { max-height: none; }
+body[data-present="true"] .caption { display: none; }
+body[data-present="true"] .readouts { grid-template-columns: repeat(3, 1fr); }
+body[data-present="true"] .readouts .tile:nth-child(1),
+body[data-present="true"] .readouts .tile:nth-child(2),
+body[data-present="true"] .readouts .tile:nth-child(6) { display: none; }
+body[data-present="true"] .readouts .tile { padding: 3px 8px; }
+body[data-present="true"] .readouts .tile .v { font-size: 17px; }
+body[data-present="true"] .readouts .tile .s { display: none; }
+body[data-present="true"] .hero { display: grid; }
+body[data-present="true"] .ctl-head { font-size: 17px; }
+body[data-present="true"] output { font-size: 20px; }
+body[data-present="true"] input[type="range"] { height: 34px; }
+body[data-present="true"] .small-plots { flex-basis: 26%; }
+
+.hero { display: none; grid-template-columns: 1.5fr 1fr 1fr; gap: 6px; }
+.h-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; display: flex; flex-direction: column; min-width: 0; }
+.h-card .k { font-size: 12px; color: var(--dim); }
+.h-card .s { font-size: 12px; color: var(--dim); }
+.hv { font: 800 54px/1.05 ui-monospace, Consolas, monospace; }
+.hv small { font-size: 20px; font-weight: 600; color: var(--dim); }
+.h-vh.pos .hv { color: var(--pos); } .h-vh.neg .hv { color: var(--neg); }
+.hm { font: 800 34px/1.15 ui-monospace, Consolas, monospace; color: var(--hole); }
+.bars { display: block; margin-top: 4px; }
+.bars i { display: block; height: 8px; border-radius: 4px; margin-top: 3px; }
+.bars .bp { background: var(--hole); } .bars .bn { background: var(--elec); }
+.h-status { grid-column: 1 / -1; border-radius: 10px; padding: 7px 14px; font-size: 20px; font-weight: 700; border: 2px solid var(--line); background: var(--panel2); }
+.h-status.norm { border-color: var(--hole); }
+.h-status.zero { border-color: var(--amber); color: var(--amber); }
+.h-status.rev { border-color: var(--amber); background: #3a2a0a; color: #fff; }
 
 @media (max-width: 960px) {
   body { height: auto; min-height: 0; }
@@ -536,6 +592,16 @@ export function reversalThreshold({ p0, n0, muN, muP, rMax = R_MAX }) {
 }
 
 // ---- Validity checks --------------------------------------------------------
+// Relative drift speeds at a common field: v = mu E, so speeds scale with mobility.
+// No drift when the current is zero. Used only for the qualitative animation.
+export function relativeDrift({ muN, muP, I_mA }) {
+  requirePositive('muN', muN);
+  requirePositive('muP', muP);
+  requireFinite('I', I_mA);
+  const flowing = I_mA !== 0;
+  return { hole: flowing ? muP : 0, electron: flowing ? muN : 0, ratio: muN / muP, flowing };
+}
+
 // Weak-field parameter max(mu) * B in SI units (dimensionless).
 export function weakFieldParameter(muN, muP, B_T) {
   requirePositive('muN', muN);
@@ -617,7 +683,7 @@ FILE: app.mjs
 ==============================================================================
 // Photo-Hall Laboratory — UI, plots and animation. All physics comes from physics.mjs.
 import {
-  R_MAX, WEAK_FIELD_LIMIT, NEAR_ZERO_MV, defaultParams, computeState, sweepInjection,
+  R_MAX, WEAK_FIELD_LIMIT, NEAR_ZERO_MV, defaultParams, computeState, sweepInjection, relativeDrift,
   reversalThreshold, maxWeakFieldB, clampToWeakField, us_to_s,
 } from './physics.mjs';
 
@@ -761,7 +827,7 @@ function linePlot(svg, cfg) {
       s += `<line x1="${sx(t.x)}" x2="${sx(t.x)}" y1="${f.t}" y2="${f.t - 4}" stroke="#ffb938"/>`;
       s += `<text x="${sx(t.x)}" y="${f.t - 7}" text-anchor="middle" fill="#ffb938">${t.text}</text>`;
     }
-    s += `<text x="${f.l - 6}" y="${f.t - 7}" text-anchor="end" fill="#ffb938">G</text>`;
+    s += `<text x="${f.l + f.pw}" y="${f.t - 21}" text-anchor="end" fill="#ffb938" style="font-weight:600">${esc(cfg.topAxis.label)}</text>`;
   }
   if (cfg.notes) s += `<text x="${f.l + f.pw / 2}" y="${f.t + f.ph * 0.35}" text-anchor="middle" fill="#ffb938" style="font-weight:600">${esc(cfg.notes)}</text>`;
   if (cfg.footnote) s += `<text x="${f.l + 6}" y="${f.t + 14}" fill="#a9b7d4" stroke="#111b2e" stroke-width="4" style="paint-order:stroke">${esc(cfg.footnote)}</text>`;
@@ -787,8 +853,13 @@ function barPlot(svg, vals, ymax, yexp, labels) {
 
 // ---- schematic --------------------------------------------------------------
 const NS = 'http://www.w3.org/2000/svg';
-const carriers = { holes: [], elecs: [] };
+const carriers = { holes: [], pairs: [] };
 const PLATE = { x0: 98, x1: 382, y0: 98, y1: 200 };
+const N_BASE_HOLES = 30; // illustrative stand-in for p0; photo-generated pairs scale as r = Δ/p0
+const PAIR_PERIOD = 3.4; // s of display time per generation–recombination cycle (not the physical lifetime)
+const SPEED_K = 12 / 328; // px/s per cm²/(V s): hole at the reference mobility drifts 12 px/s (slowed for display)
+const motion = { vh: 0, ve: 0 };
+const wrapX = (x) => PLATE.x0 + ((((x - PLATE.x0) % (PLATE.x1 - PLATE.x0)) + (PLATE.x1 - PLATE.x0)) % (PLATE.x1 - PLATE.x0));
 
 function seeded(seed) {
   let a = seed;
@@ -810,15 +881,41 @@ function makeDot(parent, cls, sym, x, y) {
 function placeDot(d) {
   d.g.setAttribute('transform', `translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);
 }
-function buildCarriers(nh, ne) {
+
+// A photo-generated pair is born at one point (flash), then electron and hole drift apart and later recombine (fade).
+function spawnPair(pr, rnd) {
+  pr.sx = PLATE.x0 + 24 + rnd() * (PLATE.x1 - PLATE.x0 - 48);
+  pr.sy = PLATE.y0 + 14 + rnd() * (PLATE.y1 - PLATE.y0 - 28);
+  pr.h.x = pr.sx + 8; pr.e.x = pr.sx - 8;
+  pr.h.y = pr.sy; pr.e.y = pr.sy;
+}
+function drawPair(pr, animated) {
+  const ph = animated ? (pr.t % PAIR_PERIOD) / PAIR_PERIOD : 0.5;
+  const op = ph < 0.1 ? ph / 0.1 : ph > 0.88 ? (1 - ph) / 0.12 : 1;
+  for (const d of [pr.h, pr.e]) { d.g.setAttribute('opacity', op.toFixed(2)); placeDot(d); }
+  const f = ph < 0.2 ? ph / 0.2 : null;
+  pr.ring.setAttribute('cx', pr.sx.toFixed(1));
+  pr.ring.setAttribute('cy', pr.sy.toFixed(1));
+  pr.ring.setAttribute('r', f === null ? 0 : (4 + 18 * f).toFixed(1));
+  pr.ring.setAttribute('opacity', f === null || !animated ? 0 : (0.9 * (1 - f)).toFixed(2));
+}
+function buildCarriers(nPairs) {
   const root = $('carriers');
-  if (carriers.holes.length === nh && carriers.elecs.length === ne) return;
+  if (carriers.pairs.length === nPairs && carriers.holes.length === N_BASE_HOLES) return;
   root.textContent = '';
   const rnd = seeded(7);
-  const rows = (n) => Array.from({ length: n }, (_, i) => ({ x: PLATE.x0 + rnd() * (PLATE.x1 - PLATE.x0), y: PLATE.y0 + 10 + ((i + rnd() * 0.6) / n) * (PLATE.y1 - PLATE.y0 - 24) }));
-  carriers.holes = rows(nh).map((p) => makeDot(root, 'carrier-h', '+', p.x, p.y));
-  carriers.elecs = rows(ne).map((p) => makeDot(root, 'carrier-e', '−', p.x, p.y));
-  [...carriers.holes, ...carriers.elecs].forEach(placeDot);
+  carriers.holes = Array.from({ length: N_BASE_HOLES }, (_, i) =>
+    makeDot(root, 'carrier-h', '+', PLATE.x0 + rnd() * (PLATE.x1 - PLATE.x0), PLATE.y0 + 10 + ((i + rnd() * 0.6) / N_BASE_HOLES) * (PLATE.y1 - PLATE.y0 - 24)));
+  carriers.holes.forEach(placeDot);
+  carriers.pairs = Array.from({ length: nPairs }, (_, i) => {
+    const ring = document.createElementNS(NS, 'circle');
+    ring.setAttribute('class', 'flash');
+    root.append(ring);
+    const pr = { ring, h: makeDot(root, 'carrier-h photo', '+', 0, 0), e: makeDot(root, 'carrier-e photo', '−', 0, 0), t: (i / nPairs) * PAIR_PERIOD + 0.6, cycle: 0 };
+    spawnPair(pr, rnd);
+    drawPair(pr, state.animate);
+    return pr;
+  });
 }
 
 let lastT = 0;
@@ -826,28 +923,60 @@ function tick(t) {
   const dt = Math.min((t - lastT) / 1000, 0.1);
   lastT = t;
   if (state.animate) {
-    const w = PLATE.x1 - PLATE.x0;
-    for (const d of carriers.holes) { d.x = PLATE.x0 + ((d.x - PLATE.x0 + 22 * dt) % w); placeDot(d); }
-    for (const d of carriers.elecs) { d.x = PLATE.x0 + ((d.x - PLATE.x0 - 22 * dt + w) % w); placeDot(d); }
+    for (const d of carriers.holes) { d.x = wrapX(d.x + motion.vh * dt); placeDot(d); }
+    for (const pr of carriers.pairs) {
+      pr.t += dt;
+      const cyc = Math.floor(pr.t / PAIR_PERIOD);
+      if (cyc !== pr.cycle) { pr.cycle = cyc; spawnPair(pr, Math.random); }
+      pr.h.x = wrapX(pr.h.x + motion.vh * dt);
+      pr.e.x = wrapX(pr.e.x - motion.ve * dt);
+      drawPair(pr, true);
+    }
   }
   requestAnimationFrame(tick);
 }
 
+function setArrow(id, d) {
+  $(id).setAttribute('d', d);
+  $(id).style.display = d ? '' : 'none';
+}
+
 function updateSchematic(p, s) {
-  const nh = 18;
-  const ne = s.n > 0 ? Math.max(1, Math.round((24 * s.n) / s.p)) : 0;
-  buildCarriers(nh, ne);
+  const nPairs = p.r > 0 ? Math.max(1, Math.round(N_BASE_HOLES * p.r)) : 0;
+  buildCarriers(nPairs);
+  if (!state.animate) carriers.pairs.forEach((pr) => drawPair(pr, false));
   $('light-glow').style.opacity = String(Math.min(0.55, (p.r / R_MAX) * 0.5));
-  $('light-lbl').textContent = p.r > 0 ? 'hν illumination ON' : 'dark';
+  $('light-lbl').textContent = p.r > 0 ? 'hν: photon → e⁻ + h⁺ pair' : 'dark';
+
   const bsign = Math.sign(p.B_T);
-  const fy = bsign < 0 ? [140, 110, 128] : [108, 138, 126];
-  $('force-arrow').setAttribute('d', bsign === 0 ? '' : `M360 ${fy[0]}V${fy[1]}`);
-  $('force-lbl').textContent = bsign === 0 ? '' : 'F';
-  $('force-lbl').setAttribute('y', fy[2]);
-  $('force-lbl').setAttribute('x', 366);
+  const absB = Math.abs(p.B_T);
+  const drift = relativeDrift(p);
+  const maxMu = Math.max(p.muN, p.muP);
+  motion.vh = SPEED_K * drift.hole;
+  motion.ve = SPEED_K * drift.electron;
+
+  // Arrow lengths: velocity ∝ mobility; magnetic force q v B ∝ mobility × |B| (same |q| for both carriers).
+  const Lv = (mu) => (drift.flowing ? (64 * mu) / maxMu : 0);
+  const Lf = (mu) => (drift.flowing && bsign !== 0 ? (52 * mu * absB) / (maxMu * B_SLIDER_MAX) : 0);
+  const lvh = Lv(p.muP), lve = Lv(p.muN), lfh = Lf(p.muP), lfe = Lf(p.muN);
+  const dy = bsign > 0 ? 1 : -1; // B = +z deflects both carriers toward −y (screen down)
+  setArrow('vh-arrow', lvh ? `M130 112H${(130 + lvh).toFixed(1)}` : '');
+  setArrow('ve-arrow', lve ? `M370 150H${(370 - lve).toFixed(1)}` : '');
+  setArrow('fh-arrow', lfh >= 1 ? `M130 112V${(112 + dy * lfh).toFixed(1)}` : '');
+  setArrow('fe-arrow', lfe >= 1 ? `M370 150V${(150 + dy * lfe).toFixed(1)}` : '');
+  const place = (id, x, y, on) => { $(id).setAttribute('x', x); $(id).setAttribute('y', y); $(id).style.display = on ? '' : 'none'; };
+  place('vh-lbl', 104, 116, lvh > 0);
+  place('ve-lbl', 376, 154, lve > 0);
+  place('fh-lbl', 136, 112 + dy * lfh + (dy > 0 ? 12 : -4), lfh >= 1);
+  place('fe-lbl', 376, 150 + (dy * lfe) / 2 + 4, lfe >= 1);
+  const sch = $('schematic');
+  Object.assign(sch.dataset, { speedHole: motion.vh.toFixed(3), speedElectron: motion.ve.toFixed(3), forceHole: lfh.toFixed(2), forceElectron: lfe.toFixed(2), bSign: String(bsign) });
+  $('speed-ratio').textContent = drift.ratio.toFixed(2);
+
   $('bfill').setAttribute('visibility', bsign < 0 ? 'hidden' : 'visible');
   $('bcross').setAttribute('visibility', bsign < 0 ? 'visible' : 'hidden');
-  $('btext').textContent = bsign === 0 ? 'B = 0' : bsign < 0 ? 'B, −z (into page)' : 'B, +z (out of page)';
+  $('bt1').textContent = bsign === 0 ? 'B = 0' : bsign < 0 ? 'B, −z (into page)' : 'B, +z (out of page)';
+  $('bt2').textContent = bsign === 0 ? 'no magnetic force' : `|B| = ${absB.toFixed(2)} T`;
   const bd = $('bdots');
   const sym = bsign < 0 ? '×' : '•';
   if (bd.dataset.sym !== sym) {
@@ -858,17 +987,20 @@ function updateSchematic(p, s) {
       t.setAttribute('x', 112 + i * 24);
       t.setAttribute('y', 118 + j * 25);
       t.setAttribute('fill', '#35d8c4');
-      t.setAttribute('opacity', '0.5');
-      t.setAttribute('font-size', bsign < 0 ? '13' : '16');
       t.textContent = sym;
       bd.append(t);
     }
   }
+  const frac = absB / B_SLIDER_MAX;
+  bd.setAttribute('font-size', ((bsign < 0 ? 9 : 11) + 9 * frac).toFixed(1)); // field symbols grow and brighten with |B|
+  bd.style.opacity = String(0.12 + 0.6 * frac);
   bd.style.display = bsign === 0 ? 'none' : '';
-  // edge charge on the deflection side carries the sign of the net response (sign R_H)
+
+  // Net edge charge sits on the deflection side and has the sign of R_H; V_H = V(−y) − V(+y) is read at the meter.
+  const nz = Math.abs(s.VH_mV) < NEAR_ZERO_MV;
   const edge = $('edge-charge');
   edge.textContent = '';
-  if (bsign !== 0 && p.I_mA !== 0 && Math.abs(s.RH) > 0) {
+  if (bsign !== 0 && drift.flowing && !nz) {
     const count = Math.max(1, Math.min(7, Math.round((7 * Math.abs(s.VH_mV)) / (vhScaleMax || 1))));
     const pos = s.RH > 0;
     const y = bsign < 0 ? PLATE.y0 + 5 : PLATE.y1 - 5;
@@ -877,8 +1009,10 @@ function updateSchematic(p, s) {
       d.g.querySelector('circle').setAttribute('r', 5);
       placeDot(d);
     }
+    $('edge-lbl').textContent = `net ${pos ? '+' : '−'} charge at the ${bsign < 0 ? '+y' : '−y'} edge (sign of R_H) ⇒ V_H ${s.VH_mV > 0 ? '> 0' : '< 0'}`;
+  } else {
+    $('edge-lbl').textContent = bsign === 0 ? 'B = 0: no deflection, V_H = 0' : drift.flowing ? 'no net edge charge: V_H ≈ 0' : 'I = 0: no drift, V_H = 0';
   }
-  const nz = Math.abs(s.VH_mV) < NEAR_ZERO_MV;
   $('meter-val').textContent = nz ? 'V_H ≈ 0 mV' : `V_H ${fmtVoltage(s.VH_mV)} mV`;
 }
 
@@ -926,10 +1060,10 @@ function render() {
   if (p.B_T === 0) vs = 'B = 0 ⇒ V_H ≡ 0';
   else if (p.I_mA === 0) vs = 'I = 0 ⇒ V_H ≡ 0';
   else if (nearZero) vs = `near zero: |V_H| < ${NEAR_ZERO_MV} mV tolerance`;
-  else vs = (s.RH > 0 ? 'hole-like Hall sign' : 'electron-like Hall sign') + ' (net two-carrier)';
+  else vs = `V(−y) ${s.VH_mV > 0 ? 'above' : 'below'} V(+y)${p.B_T < 0 ? ' · B reversed: V_H flips, R_H does not' : ''}`;
   $('vh-s').textContent = vs;
   $('rh-v').textContent = Math.abs(s.RH) < 1e-3 ? '≈ 0' : fmtRH(s.RH);
-  $('rh-s').textContent = Math.abs(s.RH) < 1e-3 ? 'at the analytic crossing' : s.RH > 0 ? 'positive' : 'negative';
+  $('rh-s').textContent = Math.abs(s.RH) < 1e-3 ? 'at the analytic crossing' : s.RH > 0 ? 'positive: hole-dominated' : 'negative: electron-dominated';
   $('sg-v').textContent = fmtSci(s.sigma, 4);
   $('sg-s').textContent = `μ_H = ${fmtSci(s.muH, 3)} cm²/Vs`;
   $('p-v').textContent = fmtSci(s.p, 4);
@@ -938,9 +1072,35 @@ function render() {
   $('maj-v').textContent = s.holesMajority ? 'Holes (p-type)' : 'Electrons';
   $('maj-s').textContent = s.n === 0 ? 'p/n → ∞ (n₀ = 0 model)' : `p/n = ${fmtRatio(s.pOverN)}; p − n = const`;
 
+  updateHero(p, s, nearZero, exactZero);
   drawPlots(p, raw, s, th);
   updateSchematic(p, s);
   state.lastSummary = `Injection ${$('r-out').textContent}, field ${$('b-out').textContent}: Hall voltage ${nearZero ? 'near zero' : fmtVoltage(s.VH_mV) + ' millivolts'}; holes remain the majority carrier.`;
+}
+
+// Presentation-mode key result: Hall-voltage sign, majority carrier, p:n ratio, and whether light reversed the Hall coefficient.
+function updateHero(p, s, nearZero, exactZero) {
+  const dark = computeState({ ...p, r: 0 });
+  $('hero-vh').textContent = nearZero ? (exactZero ? '0' : '≈ 0') : fmtVoltage(s.VH_mV);
+  const card = $('hero-vh-card');
+  card.classList.toggle('pos', !nearZero && s.VH_mV > 0);
+  card.classList.toggle('neg', !nearZero && s.VH_mV < 0);
+  $('hero-dark').textContent = p.r === 0 ? 'dark reference' : `dark (r = 0): V_H = ${Math.abs(dark.VH_mV) < NEAR_ZERO_MV ? '0' : fmtVoltage(dark.VH_mV)} mV`;
+  $('hero-maj').textContent = s.holesMajority ? 'HOLES' : 'ELECTRONS';
+  $('hero-maj-s').textContent = s.holesMajority ? 'p-type: p > n at every injection' : 'electrons outnumber holes';
+  $('hero-ratio').textContent = s.n === 0 ? '∞ : 0' : `${fmtRatio(s.pOverN)} : 1`;
+  $('bar-p').style.width = '100%';
+  $('bar-n').style.width = `${Math.max(s.n > 0 ? 2 : 0, (s.n / s.p) * 100)}%`;
+  const ratioTxt = s.n === 0 ? 'n ≈ 0 in the dark model' : `p : n = ${fmtRatio(s.pOverN)} : 1`;
+  const reversed = s.RH < 0 && dark.RH > 0; // light-induced change of the Hall-coefficient sign
+  let msg, cls;
+  if (p.B_T === 0 || p.I_mA === 0) { msg = `${p.B_T === 0 ? 'B' : 'I'} = 0: no Hall voltage (R_H is still defined)`; cls = 'zero'; }
+  else if (nearZero) { msg = `At the crossing: V_H ≈ 0 (R_H = 0) — holes are still the majority (${ratioTxt})`; cls = 'zero'; }
+  else if (reversed) { msg = `Hall sign reversed by light: V_H ${s.VH_mV < 0 ? 'NEGATIVE' : 'positive (B reversed)'} — holes are STILL the majority (${ratioTxt})`; cls = 'rev'; }
+  else { msg = `V_H ${s.VH_mV > 0 ? 'positive' : 'negative (B reversed)'}: hole-dominated Hall response, no reversal yet (${ratioTxt})`; cls = 'norm'; }
+  const st = $('hero-status');
+  st.textContent = msg;
+  st.className = `h-status ${cls}`;
 }
 
 function drawPlots(p, raw, s, th) {
@@ -965,16 +1125,15 @@ function drawPlots(p, raw, s, th) {
   const ymax = isV ? vhMax : niceCeil(rhMax * 1.1);
   const yexp = isV ? 0 : expFor(ymax);
   const ys = rows.map((r) => (isV ? r.VH_mV : r.RH));
-  const sym = isV ? 'V_H' : 'R_H';
   linePlot($('plot-main'), {
     xd, yd: [-ymax, ymax], yexp,
     xlabel: 'Relative optical injection r = Δ/p₀ (%)',
     ylabel: isV ? 'V_H (mV)' : `R_H (${yexp ? `×10${sup(yexp)} ` : ''}cm³/C)`,
-    margins: { ml: 56, mr: 14, mt: 28, mb: 36 },
-    topAxis: { ticks: gTicks },
+    margins: { ml: 56, mr: 14, mt: 42, mb: 36 },
+    topAxis: { ticks: gTicks, label: `Generation rate G = Δ/τ (×10${sup(gExp)} cm⁻³ s⁻¹)` },
     bands: [
-      { y0: 0, y1: ymax, fill: 'rgba(255,125,151,0.07)', text: `${sym} > 0  (hole-like)`, color: '#ff9bb0', pos: 'top' },
-      { y0: -ymax, y1: 0, fill: 'rgba(109,179,255,0.07)', text: `${sym} < 0  (electron-like)`, color: '#8ec4ff', pos: 'bottom' },
+      { y0: 0, y1: ymax, fill: 'rgba(255,125,151,0.07)', text: isV ? 'V_H > 0' : 'R_H > 0 (hole-dominated)', color: '#ff9bb0', pos: 'top' },
+      { y0: -ymax, y1: 0, fill: 'rgba(109,179,255,0.07)', text: isV ? 'V_H < 0' : 'R_H < 0 (electron-dominated)', color: '#8ec4ff', pos: 'bottom' },
     ],
     vlines,
     series: [{ x: xs, y: ys, color: '#eaf0ff' }],
@@ -1133,7 +1292,7 @@ import {
   Q, REFERENCE, defaultParams, computeState, sweepInjection, reversalThreshold, carrierDensities,
   conductivity, hallCoefficient, hallVoltage_mV, hallNumerators, weakFieldParameter, clampToWeakField,
   deltaFromG, generationFromDelta, stepDelta, validateParams, mobilityToSI, RH_cm3C_to_SI, mA_to_A,
-  um_to_m, V_to_mV, us_to_s, hallMobility,
+  um_to_m, V_to_mV, us_to_s, hallMobility, relativeDrift,
 } from '../physics.mjs';
 
 const REL = 1e-5;
@@ -1333,6 +1492,18 @@ test('invalid inputs are rejected', () => {
   assert.equal(validateParams(base()).ok, true);
 });
 
+test('relative drift speeds scale with mobility (4.78x at reference) and vanish at I = 0', () => {
+  const d = relativeDrift({ muN: 1568, muP: 328, I_mA: 1 });
+  near(d.electron / d.hole, 1568 / 328);
+  near(d.ratio, 4.78049, 'electron/hole speed ratio');
+  assert.ok(d.flowing);
+  const z = relativeDrift({ muN: 1568, muP: 328, I_mA: 0 });
+  assert.equal(z.hole, 0);
+  assert.equal(z.electron, 0);
+  assert.equal(z.flowing, false);
+  assert.throws(() => relativeDrift({ muN: 0, muP: 328, I_mA: 1 }), RangeError);
+});
+
 test('reset returns exact reference defaults', () => {
   const p = defaultParams();
   p.r = 0.1;
@@ -1380,7 +1551,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const files = ['index.html', 'styles.css', 'physics.mjs', 'app.mjs', 'tests/physics.test.mjs', 'tools/make-submission.mjs'];
+const files = ['index.html', 'styles.css', 'physics.mjs', 'app.mjs', 'tests/physics.test.mjs', 'tools/make-submission.mjs', 'tools/browser-check.mjs'];
 
 const bar = '='.repeat(78);
 let out = `Photo-Hall Laboratory - first-party source code\n`;
@@ -1395,4 +1566,172 @@ mkdirSync(join(root, 'submission'), { recursive: true });
 const target = join(root, 'submission', 'photo-hall-lab_source_code.txt');
 writeFileSync(target, out, 'utf8');
 console.log(`Wrote ${target} (${out.length} characters, ${files.length} files)`);
+
+==============================================================================
+FILE: tools/browser-check.mjs
+==============================================================================
+// Browser acceptance checks. Not part of the site; requires playwright-core and Chrome installed locally:
+//   npm install playwright-core   (outside this repo, or globally)
+//   python -m http.server 8000    (serve the repo root)
+//   PLAYWRIGHT_CORE=file:///path/to/node_modules/playwright-core/index.mjs node tests/browser-check.mjs http://127.0.0.1:8000/
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
+const url = process.argv[2] || 'http://127.0.0.1:8000/';
+const browser = await chromium.launch({ channel: 'chrome' });
+const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+const errs = [];
+page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+page.on('pageerror', (e) => errs.push(String(e)));
+page.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
+await page.goto(url);
+await page.waitForTimeout(300);
+let pass = 0, fail = 0;
+const ok = (c, msg) => { (c ? pass++ : fail++); console.log(c ? 'PASS' : 'FAIL', msg); };
+const txt = (s) => page.locator(s).evaluate((e) => e.textContent.trim().replace(/\s+/g, ' '));
+const setSlider = (id, v) => page.locator('#' + id).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, String(v));
+const ds = () => page.locator('#schematic').evaluate((e) => ({ ...e.dataset }));
+const holeX = () => page.locator('#carriers g:not(:has(.photo)) ').first().evaluate((g) => g.getAttribute('transform'));
+const fits = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth);
+
+// defaults and demo sequence
+ok((await txt('#vh-v')) === '+54.27', 'default V_H = +54.27 mV');
+await setSlider('b', 0.3);
+ok((await txt('#vh-v')) === '+27.14', `B=0.3 dark: ${await txt('#vh-v')}`);
+await setSlider('r', 2);
+ok((await txt('#vh-v')) === '+12.27', `B=0.3 r=2%: ${await txt('#vh-v')}`);
+ok((await txt('#p-v')).startsWith('4.692') && (await txt('#n-v')).startsWith('9.200×10¹²'), 'p = 4.692e14, n = 9.2e12');
+await setSlider('b', 0.6);
+ok((await txt('#vh-v')) === '+24.55', `B=0.6 r=2%: ${await txt('#vh-v')}`);
+await setSlider('r', 10);
+ok((await txt('#vh-v')) === '-25.83', `r=10%: ${await txt('#vh-v')}`);
+ok((await txt('#maj-v')).includes('Holes') && (await txt('#maj-s')).includes('11.0'), 'holes majority, p/n = 11.0 after reversal');
+ok((await txt('#vh-s')).includes('below') && (await txt('#rh-s')).includes('electron-dominated'), 'V_H and R_H sign labels are separate');
+
+// (1) drift speed proportional to mobility
+await page.click('#btn-reset');
+let d = await ds();
+ok(Math.abs(d.speedElectron / d.speedHole - 1568 / 328) < 0.01, `electron/hole drift speed = ${(d.speedElectron / d.speedHole).toFixed(3)} (expected 4.780)`);
+ok((await txt('#speed-ratio')) === '4.78', 'caption states 4.78x');
+const x1 = await holeX(); await page.waitForTimeout(700); const x2 = await holeX();
+ok(x1 !== x2, 'carriers drift when I > 0');
+// (2) pair generation
+ok((await page.locator('.photo').count()) === 0, 'no photo-generated carriers in the dark');
+await setSlider('r', 10);
+const ne = await page.locator('.carrier-e.photo').count(), nh = await page.locator('.carrier-h.photo').count();
+ok(ne > 0 && ne === nh, `photo-generated electrons (${ne}) and holes (${nh}) appear in pairs`);
+const totalH = await page.locator('.carrier-h').count();
+ok(totalH > ne, `holes (${totalH}) outnumber electrons (${ne})`);
+ok((await page.locator('#schematic .flash').count()) === ne, 'generation flash per pair');
+ok((await txt('.caption')).includes('not counts or trajectories'), 'caption says particle numbers are illustrative');
+// (3) generation axis
+await page.click('#btn-reset');
+const axis = await page.locator('#plot-main').evaluate((s) => s.textContent);
+ok(axis.includes('×10²⁰ cm⁻³ s⁻¹') && axis.includes('Generation rate'), 'G axis shows ×10²⁰ cm⁻³ s⁻¹');
+// (4) magnetic force responds to |B|, zero B, polarity
+d = await ds();
+const f06 = +d.forceElectron;
+await setSlider('b', 0.3);
+d = await ds();
+ok(Math.abs(+d.forceElectron - f06 / 2) < 0.05 && +d.forceHole > 0, `force arrows scale with B (${f06} -> ${d.forceElectron})`);
+await setSlider('b', 0);
+d = await ds();
+ok(+d.forceElectron === 0 && +d.forceHole === 0 && (await page.locator('#fe-arrow').evaluate((e) => e.style.display)) === 'none', 'B = 0: no force arrows');
+ok((await txt('#vh-v')) === '0' && (await txt('#edge-lbl')).includes('B = 0') && (await page.locator('#edge-charge g').count()) === 0, 'B = 0: V_H = 0, no edge charge');
+ok((await txt('#rh-v')).includes('1.357'), 'R_H still shown at B = 0');
+await page.click('#btn-reset');
+await page.click('#mode-free');
+await setSlider('r', 10);
+const dPos = await page.locator('#fe-arrow').getAttribute('d');
+await page.locator('#negb').check();
+const dNeg = await page.locator('#fe-arrow').getAttribute('d');
+const endY = (s) => +s.split('V')[1];
+ok(endY(dPos) > 150 && endY(dNeg) < 150, 'force arrow flips direction with B polarity');
+ok((await txt('#vh-v')) === '+25.83' && (await txt('#rh-v')).startsWith('-6.458'), `reversed B: V_H ${await txt('#vh-v')} positive, R_H ${await txt('#rh-v')} still negative`);
+ok((await txt('#vh-s')).includes('B reversed') && (await txt('#bt1')).includes('into page'), 'labels flag reversed B');
+ok((await txt('#edge-lbl')).includes('+y edge'), 'edge charge moves to +y edge: ' + (await txt('#edge-lbl')));
+await page.locator('#negb').uncheck();
+// I = 0
+await setSlider('cur', 0);
+d = await ds();
+ok(+d.speedHole === 0 && +d.speedElectron === 0 && +d.forceElectron === 0, 'I = 0: drift and force stop');
+ok((await txt('#vh-v')) === '0' && (await txt('#vh-s')).includes('I = 0'), 'I = 0: V_H = 0');
+const y1 = await holeX(); await page.waitForTimeout(500); const y2 = await holeX();
+ok(y1 === y2, 'I = 0: base carriers do not move');
+await setSlider('cur', 1);
+// free-mode checks
+await setSlider('mun', 1000);
+ok((await txt('#reversal-note')).includes('r* = 12.0'), 'muN = 1000: r* = 12.055 %');
+d = await ds();
+ok(Math.abs(d.speedElectron / d.speedHole - 1000 / 328) < 0.01, 'drift ratio follows edited mobilities');
+await setSlider('mun', 400); await setSlider('mup', 600);
+ok((await txt('#reversal-note')).includes('mu_n < mu_p') && (await page.locator('#btn-reversal').isDisabled()), 'mu_n < mu_p: no reversal');
+await page.click('#mode-research');
+ok((await txt('#r-out')) === '0.0 %', 'research mode keeps its own parameters');
+await page.click('#mode-free'); await page.click('#mode-research');
+
+// keyboard, reversal, reset
+await page.locator('#r').focus();
+for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+ok((await txt('#r-out')) === '0.5 %', 'keyboard on r slider');
+await page.locator('#b').focus();
+await page.keyboard.press('ArrowLeft');
+ok((await txt('#b-out')) === '0.59 T', 'keyboard on B slider');
+await page.click('#btn-reset');
+await page.click('#btn-reversal');
+const vhz = await txt('#vh-v');
+ok((await txt('#r-out')) === '4.576 %' && (vhz === '≈ 0' || vhz === '0'), `go to reversal: ${vhz}`);
+const geom = await page.evaluate(() => {
+  const svg = document.getElementById('plot-main');
+  const circ = svg.querySelector('circle');
+  const zero = [...svg.querySelectorAll('line')].find((l) => l.getAttribute('stroke') === '#eaf0ff' && l.getAttribute('stroke-width') === '1.5');
+  const vl = [...svg.querySelectorAll('line')].find((l) => l.getAttribute('stroke') === '#ffb938' && l.getAttribute('stroke-dasharray'));
+  return { cy: +circ.getAttribute('cy'), zy: +zero.getAttribute('y1'), cx: +circ.getAttribute('cx'), vx: +vl.getAttribute('x1') };
+});
+ok(Math.abs(geom.cy - geom.zy) < 0.01 && Math.abs(geom.cx - geom.vx) < 0.01, 'marker on zero line and threshold line');
+await page.click('#btn-reset');
+ok((await txt('#vh-v')) === '+54.27' && (await txt('#b-out')) === '0.60 T' && (await txt('#r-out')) === '0.0 %', 'reset restores defaults');
+await page.click('#view-rh');
+ok((await txt('#main-title')).includes('R_H'), 'R_H view');
+await page.click('#view-vh');
+
+// (5) presentation mode
+await page.click('#btn-present');
+ok(!(await page.locator('#advanced').isVisible()) && !(await page.locator('#btn-physics').isVisible()) && !(await page.locator('.compare').isVisible()), 'presentation hides reference text');
+ok(await page.locator('#hero').isVisible(), 'presentation shows key-result panel');
+ok((await txt('#hero-maj')) === 'HOLES' && (await txt('#hero-ratio')) === '∞ : 0', 'dark: HOLES, p:n = ∞ : 0');
+await setSlider('r', 10);
+ok((await txt('#hero-vh')) === '-25.83', 'hero V_H -25.83');
+ok((await txt('#hero-ratio')) === '11.0 : 1' && (await txt('#hero-maj')) === 'HOLES', 'hero ratio 11.0 : 1, HOLES');
+const st = await txt('#hero-status');
+ok(st.includes('NEGATIVE') && st.includes('STILL the majority') && (await page.locator('#hero-status').getAttribute('class')).includes('rev'), 'hero: ' + st);
+ok((await txt('#hero-dark')).includes('+54.27'), 'hero shows dark reference');
+ok((await page.locator('#r').isVisible()) && (await page.locator('#b').isVisible()), 'both sliders visible in presentation mode');
+await setSlider('b', 0.3);
+ok((await txt('#hero-vh')) === '-12.92', 'slider B works in presentation mode');
+ok(await fits(), 'presentation fits 1366x768');
+await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/presentation-1366x768.png' : 'presentation.png' });
+await setSlider('r', 2);
+ok((await page.locator('#hero-status').getAttribute('class')).includes('norm') && (await txt('#hero-vh')).startsWith('+'), 'hero before reversal: positive');
+await page.setViewportSize({ width: 1920, height: 1080 });
+await page.waitForTimeout(250);
+ok(await fits(), 'presentation fits 1920x1080');
+await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/presentation-1920x1080.png' : 'presentation1920.png' });
+await page.setViewportSize({ width: 1366, height: 768 });
+await page.click('#btn-present');
+await page.click('#btn-physics');
+ok(await page.locator('#physics').isVisible(), 'physics dialog opens');
+await page.keyboard.press('Escape');
+ok(await fits(), 'normal mode fits 1366x768');
+
+// reduced motion, large screen
+const ctx2 = await browser.newContext({ reducedMotion: 'reduce' });
+const p2 = await ctx2.newPage();
+await p2.goto(url);
+ok(await p2.locator('#anim').isDisabled(), 'reduced motion disables animation');
+await page.setViewportSize({ width: 1920, height: 1080 });
+await page.waitForTimeout(250);
+ok(await fits(), 'normal mode fits 1920x1080');
+ok(errs.length === 0, 'no console errors / failed requests ' + JSON.stringify(errs));
+console.log(`passed ${pass}, failed ${fail}`);
+await browser.close();
+process.exit(fail ? 1 : 0);
 

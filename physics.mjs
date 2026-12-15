@@ -153,6 +153,16 @@ export function reversalThreshold({ p0, n0, muN, muP, rMax = R_MAX }) {
 }
 
 // ---- Validity checks --------------------------------------------------------
+// Relative drift speeds at a common field: v = mu E, so speeds scale with mobility.
+// No drift when the current is zero. Used only for the qualitative animation.
+export function relativeDrift({ muN, muP, I_mA }) {
+  requirePositive('muN', muN);
+  requirePositive('muP', muP);
+  requireFinite('I', I_mA);
+  const flowing = I_mA !== 0;
+  return { hole: flowing ? muP : 0, electron: flowing ? muN : 0, ratio: muN / muP, flowing };
+}
+
 // Weak-field parameter max(mu) * B in SI units (dimensionless).
 export function weakFieldParameter(muN, muP, B_T) {
   requirePositive('muN', muN);

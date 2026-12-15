@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const files = ['index.html', 'styles.css', 'physics.mjs', 'app.mjs', 'tests/physics.test.mjs', 'tools/make-submission.mjs'];
+const files = ['index.html', 'styles.css', 'physics.mjs', 'app.mjs', 'tests/physics.test.mjs', 'tools/make-submission.mjs', 'tools/browser-check.mjs'];
 
 const bar = '='.repeat(78);
 let out = `Photo-Hall Laboratory - first-party source code\n`;
