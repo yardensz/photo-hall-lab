@@ -8,7 +8,7 @@ Tests were executed on 2026-12-15 (Windows, Node.js 26, Google Chrome via playwr
 
 ## Browser tests — `tools/browser-check.mjs`
 
-58 assertions, **58 passed, 0 failed**, on a local server, under a `/photo-hall-lab/` subpath, and on the deployed site (DEPLOYED_RESULT); 0 console errors, 0 failed/404 requests.
+58 assertions, **58 passed, 0 failed**, on a local server, under a `/photo-hall-lab/` subpath, and on the deployed site (https://yardensz.github.io/photo-hall-lab/, commit 0eca66c, fetched anonymously); 0 console errors, 0 failed/404 requests.
 
 Original checks (unchanged): defaults (+54.27 mV); demo sequence (B = 0.3 T dark +27.14 mV → r = 2 % +12.27 mV → B = 0.6 T +24.55 mV → r = 10 % −25.83 mV, p/n = 11.0); "Go to reversal" (marker on the zero and threshold lines); Reset; B = 0; R_H view; keyboard control of both sliders; free-mode threshold for edited mobilities and no-reversal for μn < μp; separate per-mode parameters; physics dialog; reduced-motion; no page scroll at 1920×1080 and 1366×768.
 
