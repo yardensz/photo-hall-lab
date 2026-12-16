@@ -8,6 +8,9 @@ The page connects course physics (optical generation, recombination, mobility, d
 
 **Live site:** https://yardensz.github.io/photo-hall-lab/ (GitHub Pages, `main` branch, root)
 
+<img width="2549" height="1281" alt="image" src="https://github.com/user-attachments/assets/32ee2253-a8bc-4fb6-8424-3ccf9c3592e3" />
+
+
 > Everything the page shows is a **calculated model result**, not a measurement. No experimental data are included (see [data/README.md](data/README.md)).
 
 ## Run locally
